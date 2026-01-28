@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>TOYTOS観光ウェブアンケート相談AI</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin:0; background:#f4f4f4; height:100vh; display:flex; flex-direction:column; }
+    header { background:#1f2937; color:#fff; padding:12px 16px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+    header .title-wrap { display:flex; flex-direction:column; gap:2px; min-width:260px; }
+    header .title { font-size:16px; font-weight:800; }
+    header .subtitle { font-size:12px; opacity:0.85; }
+    header .controls { margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .control { display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); border-radius:10px; padding:6px 10px; }
+    .control label { font-size:12px; opacity:0.9; white-space:nowrap; }
+    .control select { font-size:13px; padding:6px 8px; border-radius:8px; border:1px solid rgba(255,255,255,0.25); background:rgba(0,0,0,0.15); color:#fff; outline:none; min-width:260px; }
+    .chat-container { flex:1; padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+    .message { max-width:980px; padding:10px 12px; border-radius:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; border:1px solid #e5e7eb; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,0.04); }
+    .message.user { align-self:flex-end; background:#e0f2fe; border-color:#bae6fd; }
+    .message.assistant { align-self:flex-start; }
+    .message.system { align-self:center; background:transparent; color:#666; font-size:12px; border:none; box-shadow:none; }
+    .input-area { padding:8px; border-top:1px solid #ddd; display:flex; gap:8px; background:#fff; }
+    textarea { flex:1; resize:none; font-size:14px; padding:10px; border-radius:12px; border:1px solid #ddd; outline:none; height:60px; }
+    button { width:90px; border-radius:12px; border:none; background:#2563eb; color:#fff; font-size:14px; cursor:pointer; }
+    button:disabled { background:#93c5fd; cursor:not-allowed; }
+    .hint { font-size:11px; color:#888; padding:0 8px 8px; text-align:right; }
+  
+    details.collapsible summary {
+      cursor: pointer;
+      font-weight: 600;
+      user-select: none;
+    }
+    details.collapsible pre {
+      margin: 8px 0 0 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* Assistant composite layout */
+    .message.assistant .scope-line { font-weight: 800; margin-bottom: 10px; }
+    .message.assistant .summary-line { font-weight: 800; margin-top: 10px; }
+    .message.assistant details.collapsible {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      background: transparent;
+    }
+    .message.assistant details.collapsible summary {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .message.assistant details.collapsible pre {
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+
+    .init-errors{
+      margin: 12px 16px 0 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 99, 71, 0.10);
+      border: 1px solid rgba(255, 99, 71, 0.35);
+      color: #ffb4a6;
+      font-size: 14px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+
+    .points-heading { font-weight: 700; }
+
+    .status { font-size: 12px; opacity: 0.8; margin-top: 6px; }
+    .status.ok { opacity: 0.6; }
+    .status.warn { color: #f59e0b; }
+    .status.err { color: #ef4444; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <div class="title">TOYTOS観光ウェブアンケート相談AI</div>
+</div>
+
+    <div class="controls">
+      <div class="control">
+        <label for="municipality">市町村</label>
+        <select id="municipality">
+          <option value="__all__">富山県全体</option>
+        </select>
+        <div id="muniStatus" class="status"></div>
+      </div>
+
+      <div class="control">
+        <label for="place">訪問場所</label>
+        <select id="place">
+          <option value="__any__">全訪問場所</option>
+        </select>
+        <div id="placeStatus" class="status"></div>
+      </div>
+    </div>
+  </header>
+
+  <div id="initErrors" class="init-errors" style="display:none"></div>
+
+  <div id="chat" class="chat-container">
+    <div class="message assistant">
+「TOYTOS観光ウェブアンケート相談AI」は相談頂いた内容に対し、TOYTOS観光ウェブアンケートデータを根拠として回答するAIチャットボットです。
+ヘッダーの「市町村」や「訪問場所」を選択すると、根拠とするアンケート回答を絞ることもできます。お気軽に相談内容を入力し、送信してください。
+
+【注意事項】
+・このチャットボットは、対話型AIが回答を選択して提示するウェブサービスです。質問の意図をAIが認識しない場合には、表現を変えて再度入力してください。
+・チャットボットの利用に際し、入力欄への個人情報等の入力は行わないでください。
+・チャットボットの回答精度の向上や機能改善を目的として、利用者の利用履歴（入力された質問及び表示された回答）、ユーザーエージェント情報（OS及びブラウザの種類）、参照元URL、IPアドレス、アンケート情報を必要な範囲で記録しています。
+・このチャットボットではJavaScriptを使用しています。（今後、Cookie等の技術を利用する場合があります。）
+・チャットボットは原則24時間365日利用可能ですが、メンテナンス等により、事前の予告なくサービス内容を変更、停止、終了することがあります。
+・チャットボットの応答内容について、一切の情報の正確性、完全性、適切性等について保証しておらず、利用者に直接または間接的被害が生じても、いかなる責任も負わないものとし、一切の賠償等は行わないものとします。
+</div>
+  </div>
+
+  <div class="hint">Enterで送信 / Shift+Enterで改行</div>
+
+  <div class="input-area">
+    <textarea id="question" rows="2" placeholder="ここに質問を入力..."></textarea>
+    <button id="send">送信</button>
+  </div>
+
+  <script>
+    // ▼環境に合わせて変更（末尾スラッシュなし）
+    const API_BASE = "https://agentrag-backend.onrender.com";
+    
+    function setStatus(kind, text, level="") {
+      const el = (kind === "muni") ? document.getElementById("muniStatus") : document.getElementById("placeStatus");
+      if (!el) return;
+      el.textContent = text || "";
+      el.className = "status" + (level ? (" " + level) : "");
+    }
+const API_CHAT = API_BASE + "/chat";
+    const API_MUNICIPALITIES = API_BASE + "/municipalities";
+    const API_PLACES = API_BASE + "/places";
+
+    const initErrorsEl = document.getElementById("initErrors");
+    const _initErrState = { muni: "", place: "" };
+
+    function renderInitErrors() {
+      const msgs = [];
+      if (_initErrState.muni) msgs.push(_initErrState.muni);
+      if (_initErrState.place) msgs.push(_initErrState.place);
+      if (msgs.length === 0) {
+        initErrorsEl.style.display = "none";
+        initErrorsEl.textContent = "";
+        return;
+      }
+      initErrorsEl.style.display = "block";
+      initErrorsEl.textContent = msgs.join("\n");
+    }
+
+    function setInitError(kind, msg) {
+      if (kind === "muni") _initErrState.muni = msg || "";
+      if (kind === "place") _initErrState.place = msg || "";
+      renderInitErrors();
+    }
+
+    function clearInitError(kind) {
+      if (kind === "muni") _initErrState.muni = "";
+      if (kind === "place") _initErrState.place = "";
+      renderInitErrors();
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function fetchJsonWithRetry(url, attempts = 6, baseDelayMs = 600) {
+      // Minimal change: add a timeout to fetch so "取得中…" が永遠に残らないようにする
+      const timeoutMs = 12000;
+
+      // 既存の実装（リトライ）を保ちつつ、fetch を AbortController でタイムアウトさせる
+      const fetchWithTimeout = async (url, opts) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          return await fetch(url, { ...(opts || {}), signal: controller.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      let lastErr = null;
+      for (let i = 1; i <= attempts; i++) {
+        try {
+          const res = await fetchWithTimeout(url, { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return await res.json();
+        } catch (e) {
+          lastErr = e;
+          // exponential backoff + jitter
+          const delay = Math.min(8000, baseDelayMs * (2 ** (i - 1))) + Math.floor(Math.random() * 200);
+          await sleep(delay);
+        
+    }
+      }
+      throw lastErr || new Error("fetch failed");
+    }
+
+    const chat = document.getElementById("chat");
+    const textarea = document.getElementById("question");
+    const sendButton = document.getElementById("send");
+    const municipalitySelect = document.getElementById("municipality");
+    const placeSelect = document.getElementById("place");
+
+    function appendMessage(text, role) {
+      const div = document.createElement("div");
+      div.className = "message " + role;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+
+    
+    function escapeHtml(str) {
+      return (str || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    
+    function appendCollapsibleInto(container, titleText, bodyText, suffixText = "") {
+      const details = document.createElement("details");
+      details.className = "collapsible";
+      details.open = false;
+
+      const summary = document.createElement("summary");
+
+      // summary: <strong>{titleText}</strong> {suffixText}
+      const strong = document.createElement("strong");
+      strong.textContent = titleText;
+      summary.appendChild(strong);
+
+      if (suffixText) {
+        summary.appendChild(document.createTextNode(" " + suffixText));
+      }
+
+      const pre = document.createElement("pre");
+      pre.textContent = bodyText;
+
+      details.appendChild(summary);
+      details.appendChild(pre);
+      container.appendChild(details);
+    }
+
+
+    function appendAssistantAnswerCombined(answerText) {
+      const text = (answerText || "").trim();
+      if (!text) {
+        appendMessage("(回答が空です)", "assistant");
+        return;
+      }
+
+      // セクション抽出（回答本文 / データ集計 / 根拠）
+      const statsIdx = text.indexOf("【簡易集計】");
+      const evIdx = text.indexOf("【根拠（参照したアンケート回答）】");
+
+      let main = text;
+      let stats = null;
+      let ev = null;
+
+      if (statsIdx >= 0) {
+        main = text.slice(0, statsIdx).trimEnd();
+        if (evIdx >= 0) {
+          stats = text.slice(statsIdx, evIdx).trim();
+          ev = text.slice(evIdx).trim();
+        } else {
+          stats = text.slice(statsIdx).trim();
+        }
+      } else if (evIdx >= 0) {
+        main = text.slice(0, evIdx).trimEnd();
+        ev = text.slice(evIdx).trim();
+      }
+
+      // 1つの吹き出し（assistant message）にまとめて表示
+      const wrap = document.createElement("div");
+      wrap.className = "message assistant";
+
+      // 本文（行単位で整形：対象行 太字 / 補足→まとめ 太字）
+      const mainDiv = document.createElement("div");
+      const lines = (main || "").split("\n");
+
+      let firstNonEmptyDone = false;
+      for (const rawLine of lines) {
+        const line = rawLine ?? "";
+        const trimmed = line.trim();
+
+        if (trimmed === "") {
+          const spacer = document.createElement("div");
+          spacer.style.height = "0.6em";
+          mainDiv.appendChild(spacer);
+          continue;
+        }
+
+        const row = document.createElement("div");
+
+        // 先頭の「対象: ...」行を太字
+        if (!firstNonEmptyDone && (trimmed.startsWith("対象:") || trimmed.startsWith("対象："))) {
+          row.className = "scope-line";
+          row.textContent = trimmed;
+          firstNonEmptyDone = true;
+          mainDiv.appendChild(row);
+          continue;
+        }
+
+        // 「補足：」→「まとめ：」に置換し、行全体を太字
+        if (trimmed.startsWith("補足：") || trimmed.startsWith("補足:") || trimmed.startsWith("まとめ：") || trimmed.startsWith("まとめ:")) {
+          const replaced = trimmed
+            .replace(/^補足[:：]/, "まとめ：")
+            .replace(/^まとめ[:：]/, "まとめ：");
+          row.className = "summary-line";
+          row.textContent = replaced;
+          mainDiv.appendChild(row);
+          firstNonEmptyDone = true;
+          continue;
+        }
+
+        // 「アンケート回答から読み取れる主なポイント：」を太字
+        if (trimmed.startsWith("アンケート回答から読み取れる主なポイント")) {
+          row.className = "points-heading";
+          const label = trimmed.endsWith("：") || trimmed.endsWith(":") ? trimmed : (trimmed + "：");
+          row.textContent = label;
+          mainDiv.appendChild(row);
+          firstNonEmptyDone = true;
+          continue;
+        }
+
+        row.textContent = line;
+        mainDiv.appendChild(row);
+        firstNonEmptyDone = true;
+      }
+
+      wrap.appendChild(mainDiv);
+
+      // データ集計（折りたたみ）：同一エリア内に連結
+      if (stats) {
+        const body = stats.replace(/^【簡易集計】\s*\n?/, "").trim();
+        appendCollapsibleInto(
+          wrap,
+          "データ集計：",
+          body
+        );
+      }
+
+      // 根拠（折りたたみ）：同一エリア内に連結
+      if (ev) {
+        // 見出し行からカッコ内（対象回答数...）だけ抽出
+        // 例: 【根拠（参照したアンケート回答）】（対象回答数: 906件中、参照: 5件を表示）
+        const firstLine = ev.split("\n")[0] || "";
+        let suffix = "";
+        const m = firstLine.match(/】\s*(.*)$/);
+        if (m && m[1]) suffix = m[1].trim();
+
+        let body = ev.replace(/^【根拠（参照したアンケート回答）】.*\n?/, "").trim();
+        // 先頭が区切り線だけなら除去
+        body = body.replace(/^---\s*\n?/, "").trim();
+
+        appendCollapsibleInto(
+          wrap,
+          "根拠（参照アンケート回答）：",
+          body,
+          suffix
+        );
+      }
+
+      chat.appendChild(wrap);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    // 後方互換：既存呼び出しからはこの関数を使う
+    function renderAssistantAnswer(answerText) {
+      appendAssistantAnswerCombined(answerText);
+    }
+async function loadMunicipalities() {
+      
+      setStatus("muni", "市町村一覧を取得中…", "warn");
+municipalitySelect.innerHTML = '';
+      const optAll = document.createElement("option");
+      optAll.value = "__all__";
+      optAll.textContent = "富山県全体";
+      municipalitySelect.appendChild(optAll);
+
+      try {
+        const data = await fetchJsonWithRetry(API_MUNICIPALITIES, 3, 700);
+        const list = (data && data.municipalities) ? data.municipalities : [];
+        for (const m of list) {
+          if (!m || m.id === "__all__") continue;
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = m.name;
+          municipalitySelect.appendChild(opt);
+        }
+        municipalitySelect.value = "__all__";
+        clearInitError("muni");
+        setStatus("muni", "", "ok");
+      } catch (e) {
+        setInitError("muni", "市町村一覧の取得に失敗しました。バックエンド起動直後は失敗することがあります（自動再試行します）。");
+        setStatus("muni", "市町村一覧の取得に失敗（自動再試行中…）", "err");
+        // Renderのコールドスタート等で一時的に失敗する場合があるため、少し待って自動再試行
+        setTimeout(() => loadMunicipalities(), 2500);
+      }
+    }
+
+    function resetPlacesToAny() {
+      placeSelect.innerHTML = '';
+      const optAny = document.createElement("option");
+      optAny.value = "__any__";
+      optAny.textContent = "全訪問場所";
+      placeSelect.appendChild(optAny);
+      placeSelect.value = "__any__";
+    }
+
+    function categoryOrderKey(cat) {
+      // gazetteer.json の実カテゴリ値に合わせた順序（確認済み: 観光スポット/温泉・旅館・ホテル/駅）
+      const order = ["観光スポット", "温泉・旅館・ホテル", "駅", "その他"];
+      const idx = order.indexOf(cat);
+      return idx >= 0 ? idx : 999;
+    }
+
+    async function loadPlacesForMunicipality(muniId) {
+      
+      setStatus("place", "訪問場所一覧を取得中…", "warn");
+resetPlacesToAny();
+      try {
+        const url = API_PLACES + "?municipality_id=" + encodeURIComponent(muniId || "__all__");
+        const data = await fetchJsonWithRetry(url, 3, 700);
+        const list = (data && data.places) ? data.places : [];
+
+        const groups = new Map(); // cat => optgroup
+        const cats = new Set();
+
+        for (const p of list) {
+          if (!p || p.id === "__any__") continue;
+          const cat = (p.category && String(p.category).trim()) ? String(p.category).trim() : "その他";
+          cats.add(cat);
+        }
+
+        const catArr = Array.from(cats);
+        catArr.sort((a, b) => {
+          const ka = categoryOrderKey(a);
+          const kb = categoryOrderKey(b);
+          if (ka !== kb) return ka - kb;
+          return a.localeCompare(b, "ja");
+        });
+
+        for (const cat of catArr) {
+          const og = document.createElement("optgroup");
+          og.label = cat;
+          placeSelect.appendChild(og);
+          groups.set(cat, og);
+        }
+
+        for (const p of list) {
+          if (!p || p.id === "__any__") continue;
+          const cat = (p.category && String(p.category).trim()) ? String(p.category).trim() : "その他";
+          const og = groups.get(cat) || null;
+
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          opt.textContent = p.name;
+          if (og) og.appendChild(opt);
+          else placeSelect.appendChild(opt);
+        }
+
+        placeSelect.value = "__any__";
+        clearInitError("place");
+        setStatus("place", "", "ok");
+      } catch (e) {
+        setInitError("place", "訪問場所一覧の取得に失敗しました。/places エンドポイントを確認してください。");
+        setStatus("place", "訪問場所一覧の取得に失敗（自動再試行中…）", "err");
+        setTimeout(() => loadPlacesForMunicipality(muniId || "__all__"), 2500);
+      }
+    }
+
+    municipalitySelect.addEventListener("change", async () => {
+      const muni = municipalitySelect.value || "__all__";
+      await loadPlacesForMunicipality(muni);
+    });
+
+    async function sendMessage() {
+      const q = textarea.value.trim();
+      const muni = municipalitySelect.value || "__all__";
+      const place = placeSelect.value || "__any__";
+      if (!q) return;
+
+      appendMessage(q, "user");
+      textarea.value = "";
+      sendButton.disabled = true;
+
+      appendMessage("回答を生成中...", "system");
+
+      try {
+        const res = await fetch(API_CHAT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q, municipality_id: muni, place_id: place })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error("API Error: " + res.status + " " + errText);
+        }
+
+        const data = await res.json();
+
+        const systems = chat.querySelectorAll(".message.system");
+        if (systems.length) systems[systems.length - 1].remove();
+
+        renderAssistantAnswer(data.answer || "");
+
+      } catch (e) {
+        const systems = chat.querySelectorAll(".message.system");
+        if (systems.length) systems[systems.length - 1].remove();
+        appendMessage("エラーが発生しました: " + e.message, "system");
+      } finally {
+        sendButton.disabled = false;
+        textarea.focus();
+      }
+    }
+
+    sendButton.onclick = sendMessage;
+
+    textarea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    (async () => {
+      await loadMunicipalities();
+      await loadPlacesForMunicipality("__all__");
+      textarea.focus();
+    })();
+  </script>
+</body>
+</html>
